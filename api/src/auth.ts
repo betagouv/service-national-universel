@@ -46,6 +46,7 @@ import { getFilteredSessions } from "./utils/cohort";
 import { ClasseModel, EtablissementModel, CohortModel } from "./models";
 import { getFeatureFlagsAvailable } from "./featureFlag/featureFlagService";
 import { isReferentAccessAllowed } from "./featureFlag/adminAccessRestriction";
+import { isYoungAccessClosed } from "./young/youngAccessClosure";
 import { getAcl } from "./services/iam/Permission.service";
 
 // Délai minimal entre deux envois du lien de réinitialisation imposée à un même compte.
@@ -105,6 +106,8 @@ class Auth {
 
   // Young signup (not refs)
   async signUp(req, res) {
+    // Comptes volontaires fermés : plus aucune création de compte non plus.
+    if (isYoungAccessClosed()) return res.status(403).send({ ok: false, code: SNU_ERRORS.YOUNG_ACCOUNT_CLOSED });
     const isCLE = req.body.source === YOUNG_SOURCE.CLE;
     if (isCLE) {
       await this.signupCLE(req, res);
@@ -482,6 +485,12 @@ class Auth {
         return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_INACTIVE });
       }
 
+      // Comptes volontaires fermés : refusé après le contrôle du mot de passe, comme un compte
+      // référent désactivé, pour ne rien révéler à qui ne connaît pas le mot de passe.
+      if (isYoung(user) && isYoungAccessClosed()) {
+        return res.status(401).send({ ok: false, code: SNU_ERRORS.YOUNG_ACCOUNT_CLOSED });
+      }
+
       // Rôle décommissionné (GOO-56, P24) : plus aucune session, quel que soit le statut du compte.
       // Absorbe l'ancien verrou CLE (H17), qui ne visait qu'ADMINISTRATEUR_CLE/REFERENT_CLASSE et
       // renvoyait en clair l'invitationToken par la branche VERIFICATION_REQUIRED, supprimée ici.
@@ -586,6 +595,10 @@ class Auth {
 
       if (!user) return res.status(400).send({ ok: false, code: ERRORS.PASSWORD_TOKEN_EXPIRED_OR_INVALID });
       if (user.status === "DELETED" || (user as any).anonymized) return res.status(401).send({ ok: false, code: ERRORS.EMAIL_OR_PASSWORD_INVALID });
+      // Comptes volontaires fermés : le code 2FA a pu être émis avant la fermeture.
+      if (isYoung(user) && isYoungAccessClosed()) {
+        return res.status(401).send({ ok: false, code: SNU_ERRORS.YOUNG_ACCOUNT_CLOSED });
+      }
       // Rôle décommissionné (GOO-56, P24) : le code 2FA a pu être émis avant la décommission.
       if (isReferent(user) && isDecommissionedRole(user)) {
         return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_INACTIVE });
@@ -1038,6 +1051,8 @@ class Auth {
       // Rôle décommissionné (GOO-56, P24) : même réponse « neutre » que pour un compte désactivé,
       // pour ne pas transformer cette route en oracle sur le rôle du compte (M66).
       if (!user || user?.status === ReferentStatus.INACTIVE || (isReferent(user) && isDecommissionedRole(user))) return res.status(200).send({ ok: true });
+      // Comptes volontaires fermés : même réponse neutre, et aucun lien envoyé.
+      if (isYoung(user) && isYoungAccessClosed()) return res.status(200).send({ ok: true });
 
       await this.sendPasswordResetLink(user, cta);
 
