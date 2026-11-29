@@ -22,6 +22,7 @@ const checkCoherence = require("./checkCoherence");
 const checkMissingInProgressWhenValidated = require("./checkMissingInProgress");
 const referentDepartmentOnBoarding = require("./ReferentDepartmentOnBoarding");
 const deleteLegalRepresentatives = require("./deleteLegalRepresentatives");
+const deactivateStructureAccounts = require("./deactivateStructureAccounts");
 
 // doubt ? -> https://crontab.guru/
 
@@ -89,6 +90,11 @@ const CRONS = [
   cron("checkMissingInProgressWhenValidated", "42 1 * * *", checkMissingInProgressWhenValidated.handler),
   cron("referentDepartmentOnBoarding", "0 10 * * *", referentDepartmentOnBoarding.handler),
   cron("deleteLegalRepresentatives", "0 8 * * 1", deleteLegalRepresentatives.handler),
+  // Le 30 novembre à 23h00 UTC = le 1er décembre à minuit, heure de Paris. Un crontab n'a pas
+  // d'année : le handler vérifie lui-même la date de fermeture.
+  // L'appel passe par une fonction : la file invoque les handlers sans argument, et le premier
+  // paramètre du handler est l'instant courant, réservé aux tests.
+  cron("deactivateStructureAccounts", "0 23 30 11 *", () => deactivateStructureAccounts.handler()),
 ];
 
 module.exports = CRONS;
