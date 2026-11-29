@@ -23,6 +23,7 @@ const checkMissingInProgressWhenValidated = require("./checkMissingInProgress");
 const referentDepartmentOnBoarding = require("./ReferentDepartmentOnBoarding");
 const deleteLegalRepresentatives = require("./deleteLegalRepresentatives");
 const deactivateStructureAccounts = require("./deactivateStructureAccounts");
+const deactivateReferentAccounts = require("./deactivateReferentAccounts");
 
 // doubt ? -> https://crontab.guru/
 
@@ -95,6 +96,8 @@ const CRONS = [
   // L'appel passe par une fonction : la file invoque les handlers sans argument, et le premier
   // paramètre du handler est l'instant courant, réservé aux tests.
   cron("deactivateStructureAccounts", "0 23 30 11 *", () => deactivateStructureAccounts.handler()),
+  // Le 15 décembre à 23h00 UTC = le 16 décembre à minuit, heure de Paris.
+  cron("deactivateReferentAccounts", "0 23 15 12 *", () => deactivateReferentAccounts.handler()),
 ];
 
 module.exports = CRONS;
