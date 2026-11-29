@@ -58,6 +58,9 @@ export const config = {
   RELEASE: _env(envStr, "RELEASE", "development"),
   PORT: _env(envInt, "PORT", 8080),
   RUN_CRONS: _env(envBool, "RUN_CRONS", false),
+  // Date ISO de fermeture des comptes volontaires (voir young/youngAccessClosure.ts). Vide : pas de
+  // fermeture, ce qui est le défaut sous jest pour que la suite ne dépende pas de la date du jour.
+  YOUNG_ACCOUNTS_CLOSED_FROM: _env(envStr, "YOUNG_ACCOUNTS_CLOSED_FROM", process.env.NODE_ENV === "test" ? "" : "2026-12-15T23:00:00.000Z"),
   RUN_TASKS: _env(envBool, "RUN_TASKS", false),
   RUN_API_AND_TASKS: _env(envBool, "RUN_API_AND_TASKS", false),
   ENABLE_SENTRY: _env(envBool, "ENABLE_SENTRY", false),

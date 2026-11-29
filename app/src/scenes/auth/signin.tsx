@@ -56,6 +56,11 @@ const Signin: React.FC = () => {
           text: "Vous avez atteint le maximum de tentatives de connexion autorisées.",
           subText: `Votre accès est bloqué jusqu'à ${date !== "-" ? `à ${date}.` : "demain."}. Revenez d'ici quelques minutes.`,
         });
+      } else if (e.code === ERRORS.YOUNG_ACCOUNT_CLOSED) {
+        setError({
+          text: "Les comptes volontaires sont fermés.",
+          subText: "Depuis le 16 décembre 2026, il n'est plus possible de se connecter à son espace volontaire.",
+        });
       } else if (e.code === ERRORS.PASSWORD_RESET_REQUIRED) {
         setError({
           text: "Votre mot de passe doit être réinitialisé.",

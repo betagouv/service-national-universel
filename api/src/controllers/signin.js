@@ -11,6 +11,7 @@ const { ERRORS } = require("../utils");
 const { YoungModel, ReferentModel } = require("../models");
 const { capture } = require("../sentry");
 const { checkJwtSigninVersion } = require("../jwt-options");
+const { isYoungAccessAllowed } = require("../young/youngAccessClosure");
 const { knowledgeBaseReadableRoles, requestKnowledgeBaseReaderToken } = require("../services/knowledgeBaseReader");
 
 const allowedRole = (user) => {
@@ -80,11 +81,12 @@ async function getSessionUser(req) {
   }).validate(jwtPayload, { stripUnknown: true });
   if (error || !checkJwtSigninVersion(value)) return null;
 
-  const { _id, passwordChangedAt, lastLogoutAt } = value;
+  const { _id, passwordChangedAt, lastLogoutAt, _impersonateId } = value;
   const isSessionOf = (account) => passwordChangedAt?.getTime() === account.passwordChangedAt?.getTime() && lastLogoutAt?.getTime() === account.lastLogoutAt?.getTime();
 
   const young = await YoungModel.findById(_id);
-  if (young) return !isRevoked(young) && isSessionOf(young) ? { user: young, isYoung: true } : null;
+  // Comptes volontaires fermés : même règle que passport, la prise de place par un modérateur reste permise.
+  if (young) return !isRevoked(young) && isYoungAccessAllowed(_impersonateId) && isSessionOf(young) ? { user: young, isYoung: true } : null;
 
   const referent = await ReferentModel.findById(_id);
   if (referent) return !isRevoked(referent) && isSessionOf(referent) ? { user: referent, isYoung: false } : null;

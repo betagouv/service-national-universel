@@ -9,4 +9,7 @@ export enum FeatureFlagName {
   BANDEAU_CONSENTEMENT_NON_ELIGIBLES = "BANDEAU_CONSENTEMENT_NON_ELIGIBLES",
   // Verrouillage temporaire : seuls les référents de `allowedReferentIds` gardent l'accès (voir adminAccessRestriction.ts).
   ADMIN_ACCESS_RESTRICTED = "ADMIN_ACCESS_RESTRICTED",
+  // Fermeture des comptes de référents : à la connexion, un référent régional ou départemental
+  // désactivé est invité à contacter la personne référente plutôt que de lire « compte désactivé ».
+  REFERENT_CLOSURE_CONTACT_MESSAGE = "REFERENT_CLOSURE_CONTACT_MESSAGE",
 }
