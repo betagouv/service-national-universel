@@ -36,6 +36,8 @@ import {
   ReferentStatus,
   isDecommissionedRole,
   ERRORS as SNU_ERRORS,
+  FeatureFlagName,
+  getUserRoles,
 } from "snu-lib";
 
 import { serializeYoung, serializeReferent } from "./utils/serializer";
@@ -44,10 +46,13 @@ import { validateFirstName } from "./utils/validator";
 import { getFilteredSessions } from "./utils/cohort";
 
 import { ClasseModel, EtablissementModel, CohortModel } from "./models";
-import { getFeatureFlagsAvailable } from "./featureFlag/featureFlagService";
+import { getFeatureFlagsAvailable, isFeatureAvailable } from "./featureFlag/featureFlagService";
 import { isReferentAccessAllowed } from "./featureFlag/adminAccessRestriction";
 import { isYoungAccessClosed } from "./young/youngAccessClosure";
 import { getAcl } from "./services/iam/Permission.service";
+
+// Rôles invités à contacter la personne référente après la fermeture de leurs comptes.
+const CLOSED_REFERENT_ROLES: string[] = [ROLES.REFERENT_REGION, ROLES.REFERENT_DEPARTMENT];
 
 // Délai minimal entre deux envois du lien de réinitialisation imposée à un même compte.
 const PASSWORD_RESET_RESEND_DELAY_MS = 5 * 60 * 1000;
@@ -482,6 +487,13 @@ class Auth {
       user.set({ loginAttempts: 0, nextLoginAttemptIn: null });
 
       if (user?.status === ReferentStatus.INACTIVE) {
+        // Fermeture des comptes de référents : un référent régional ou départemental reçoit un code
+        // dédié, que l'écran de connexion traduit en invitation à contacter la personne référente.
+        // Derrière un feature flag, pour ne l'afficher qu'à partir de la fermeture.
+        const isClosedReferent = isReferent(user) && getUserRoles(user).some((role) => CLOSED_REFERENT_ROLES.includes(role));
+        if (isClosedReferent && (await isFeatureAvailable(FeatureFlagName.REFERENT_CLOSURE_CONTACT_MESSAGE))) {
+          return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_ACCOUNT_CLOSED });
+        }
         return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_INACTIVE });
       }
 
