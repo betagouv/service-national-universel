@@ -3,8 +3,11 @@ const { initDocument, getMinistres, FONT, FONT_BOLD, FONT_SIZE, LINE_GAP, FILL_C
 const { config } = require("../../config");
 const { logger } = require("../../logger");
 const { withPipeStream } = require("../utils");
+const { PHASE2_EXCEPTIONAL_VALIDATION, PHASE2_TOTAL_HOURS } = require("snu-lib");
 
 function render(doc, young) {
+  const validation = young.phase2ExceptionalValidation;
+  const useExceptionalWording = validation?.reason === PHASE2_EXCEPTIONAL_VALIDATION.REASON && validation.hoursDone <= PHASE2_TOTAL_HOURS;
   const d = young.statusPhase2ValidatedAt;
   if (!d) throw new Error("Date de validation de la phase 2 non trouvée");
   const ministresData = getMinistres(d);
@@ -21,7 +24,7 @@ function render(doc, young) {
   }
 
   doc
-    .text(`félicite${ministresData.ministres.length > 1 ? "nt" : ""} `, 150, 280, { continued: true })
+    .text(`félicite${ministresData.ministres.length > 1 ? "nt" : ""} `, 150, 280, { continued: true, width: page.width - 300 })
     .font(FONT_BOLD)
     .text(`${young.firstName} ${young.lastName}`, { continued: true })
     .font(FONT)
@@ -30,12 +33,15 @@ function render(doc, young) {
     .text(young.cohort, { continued: true })
     .font(FONT)
     .text(",")
-    .text("pour la réalisation de ses ", { continued: true })
+    .text(useExceptionalWording ? "pour la réalisation d’une " : "pour la réalisation de ses ", { continued: true, width: page.width - 300 })
     .font(FONT_BOLD)
-    .text("84 heures de mission d'intérêt général", { continued: true })
-    .font(FONT)
-    .text(",")
-    .text("validant la ", { continued: true })
+    .text(useExceptionalWording ? "mission d’intérêt général" : "84 heures de mission d'intérêt général", { continued: true })
+    .font(FONT);
+
+  if (!useExceptionalWording) doc.text(",");
+
+  doc
+    .text(useExceptionalWording ? " validant la " : "validant la ", { continued: true })
     .font(FONT_BOLD)
     .text("phase engagement", { continued: true })
     .font(FONT)
