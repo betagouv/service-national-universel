@@ -27,17 +27,17 @@ function youngFixture(exceptional: boolean, hours: string): YoungType {
 }
 
 describe("attestation de validation exceptionnelle", () => {
-  it.each(["42", "50", "83"])("génère un vrai PDF pour %s h sans certifier 84 heures", async (hours) => {
+  it.each(["42", "50", "83", "84"])("génère un PDF avec le nouveau libellé pour %s h", async (hours) => {
     const textSpy = jest.spyOn(PDFDocument.prototype, "text");
     const pdf = await generatePdfIntoBuffer({ type: "certificate", template: "2", young: youngFixture(true, hours) });
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     expect(pdf.length).toBeGreaterThan(1000);
     expect(textSpy).toHaveBeenCalledWith(expect.stringContaining("félicite"), 150, 280, { continued: true, width: expect.any(Number) });
-    expect(textSpy).toHaveBeenCalledWith("pour la réalisation de sa ", { continued: true, width: expect.any(Number) });
+    expect(textSpy).toHaveBeenCalledWith("pour la réalisation d’une ", { continued: true, width: expect.any(Number) });
     const text = textSpy.mock.calls.map((call) => call[0]).join("");
     expect(text).toContain("Camille Test");
-    expect(text).toContain("pour la réalisation de sa mission d'intérêt général");
-    expect(text).toContain("validation exceptionnelle des cohortes 2025");
+    expect(text).toContain("pour la réalisation d’une mission d’intérêt général validant la phase engagement");
+    expect(text).not.toContain("validation exceptionnelle des cohortes 2025");
     expect(text).not.toContain("84 heures");
   });
 
@@ -47,6 +47,13 @@ describe("attestation de validation exceptionnelle", () => {
     const text = textSpy.mock.calls.map((call) => call[0]).join("");
     expect(text).toContain("84 heures de mission d'intérêt général");
     expect(text).not.toContain("validation exceptionnelle");
+  });
+
+  it("conserve le libellé historique pour une validation exceptionnelle au-delà de 84 h", async () => {
+    const textSpy = jest.spyOn(PDFDocument.prototype, "text");
+    await generatePdfIntoBuffer({ type: "certificate", template: "2", young: youngFixture(true, "84.01") });
+    const text = textSpy.mock.calls.map((call) => call[0]).join("");
+    expect(text).toContain("pour la réalisation de ses 84 heures de mission d'intérêt général,validant la phase engagement");
   });
 
   it("permet aussi de générer l'attestation SNU après validation exceptionnelle", async () => {
