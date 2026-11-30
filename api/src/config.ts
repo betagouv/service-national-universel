@@ -58,6 +58,9 @@ export const config = {
   RELEASE: _env(envStr, "RELEASE", "development"),
   PORT: _env(envInt, "PORT", 8080),
   RUN_CRONS: _env(envBool, "RUN_CRONS", false),
+  // Date ISO de fermeture des comptes volontaires (voir young/youngAccessClosure.ts). Vide : pas de
+  // fermeture, ce qui est le défaut sous jest pour que la suite ne dépende pas de la date du jour.
+  YOUNG_ACCOUNTS_CLOSED_FROM: _env(envStr, "YOUNG_ACCOUNTS_CLOSED_FROM", process.env.NODE_ENV === "test" ? "" : "2026-12-15T23:00:00.000Z"),
   RUN_TASKS: _env(envBool, "RUN_TASKS", false),
   RUN_API_AND_TASKS: _env(envBool, "RUN_API_AND_TASKS", false),
   ENABLE_SENTRY: _env(envBool, "ENABLE_SENTRY", false),
@@ -109,11 +112,7 @@ export const config = {
   API_ASSOCIATION_CELLAR_KEYSECRET: _env(envStr, "API_ASSOCIATION_CELLAR_KEYSECRET"),
   SLACK_BOT_TOKEN: _env(envStr, "SLACK_BOT_TOKEN"),
   SLACK_BOT_CHANNEL: _env(envStr, "SLACK_BOT_CHANNEL"),
-  // Canal dedie aux comptes responsables crees par la synchro JeVeuxAider et laisses inactifs.
-  // Non defini, les messages retombent sur SLACK_BOT_CHANNEL.
-  SLACK_JVA_CHANNEL: _env(envStr, "SLACK_JVA_CHANNEL"),
   JVA_TOKEN: _env(envStr, "JVA_TOKEN"),
-  JVA_API_KEY: _env(envStr, "JVA_API_KEY"),
   REDIS_URL: _env(envStr, "REDIS_URL", "redis://127.0.0.1:6379"),
   /**
    * Nombre de reverse proxies devant l'API. Express ne retient alors que le

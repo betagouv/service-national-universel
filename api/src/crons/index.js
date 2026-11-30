@@ -3,7 +3,6 @@ const missionOutdated = require("./missionOutdated");
 const noticePushMission = require("./noticePushMission");
 const contratRelance = require("./contratRelance");
 const applicationPending = require("./applicationPending");
-const jeVeuxAiderDaily = require("./missionsJVA/JeVeuxAiderDaily");
 const loginAttempts = require("./loginAttempts");
 const syncReferentSupport = require("./syncReferentSupport");
 const syncContactSupport = require("./syncContactSupport");
@@ -23,6 +22,8 @@ const checkCoherence = require("./checkCoherence");
 const checkMissingInProgressWhenValidated = require("./checkMissingInProgress");
 const referentDepartmentOnBoarding = require("./ReferentDepartmentOnBoarding");
 const deleteLegalRepresentatives = require("./deleteLegalRepresentatives");
+const deactivateStructureAccounts = require("./deactivateStructureAccounts");
+const deactivateReferentAccounts = require("./deactivateReferentAccounts");
 
 // doubt ? -> https://crontab.guru/
 
@@ -54,7 +55,6 @@ const everyHours = (x) => `0 */${x} * * *`;
 // applicationPending.handler() : tous les lundis à 9h00
 // noticePushMission.handler() : Le 1er et le 16 du mois en cours à 9h02
 // apiEngagement.handler() : toutes les 6 heures à la 10ème minute
-// jeVeuxAiderDaily.handler() : toutes les 6 heures à la 7ème minute
 // contratRelance.handler() : tous les jours à 6h00
 // missionOutdated.handler() : tous les jours à 8h00
 // applicationOutaded.handler() : tous les jours à 7h00
@@ -80,7 +80,6 @@ const CRONS = [
   cron("noticePushMission", "2 9 1,16 * *", noticePushMission.handler),
   cron("apiEngagement", "10 */6 * * *", apiEngagement.handler),
   cron("deleteInactiveRefs", "0 0 * * *", deleteInactiveRefs.handler),
-  cron("jeVeuxAiderDaily", "15 */6 * * *", jeVeuxAiderDaily.handler),
   cron("contratRelance", "0 6 * * *", contratRelance.handler),
   cron("missionOutdated", "0 8 * * *", [missionOutdated.handler, missionOutdated.handlerNotice1Week]),
   cron("applicationOutaded", "0 7 * * *", [applicationOutaded.handler, applicationOutaded.handlerNotice1Week, applicationOutaded.handlerNotice13Days]),
@@ -92,6 +91,13 @@ const CRONS = [
   cron("checkMissingInProgressWhenValidated", "42 1 * * *", checkMissingInProgressWhenValidated.handler),
   cron("referentDepartmentOnBoarding", "0 10 * * *", referentDepartmentOnBoarding.handler),
   cron("deleteLegalRepresentatives", "0 8 * * 1", deleteLegalRepresentatives.handler),
+  // Le 30 novembre à 23h00 UTC = le 1er décembre à minuit, heure de Paris. Un crontab n'a pas
+  // d'année : le handler vérifie lui-même la date de fermeture.
+  // L'appel passe par une fonction : la file invoque les handlers sans argument, et le premier
+  // paramètre du handler est l'instant courant, réservé aux tests.
+  cron("deactivateStructureAccounts", "0 23 30 11 *", () => deactivateStructureAccounts.handler()),
+  // Le 15 décembre à 23h00 UTC = le 16 décembre à minuit, heure de Paris.
+  cron("deactivateReferentAccounts", "0 23 15 12 *", () => deactivateReferentAccounts.handler()),
 ];
 
 module.exports = CRONS;

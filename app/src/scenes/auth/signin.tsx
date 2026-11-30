@@ -12,6 +12,7 @@ import api from "../../services/api";
 import DSFRContainer from "@/components/dsfr/layout/DSFRContainer";
 import { redirectAfterSignin } from "./utils/redirectAfterSignin";
 import { Input, InputPassword, Button } from "@snu/ds/dsfr";
+import { Alert } from "@codegouvfr/react-dsfr/Alert";
 
 interface ErrorState {
   text?: string;
@@ -55,10 +56,16 @@ const Signin: React.FC = () => {
           text: "Vous avez atteint le maximum de tentatives de connexion autorisées.",
           subText: `Votre accès est bloqué jusqu'à ${date !== "-" ? `à ${date}.` : "demain."}. Revenez d'ici quelques minutes.`,
         });
+      } else if (e.code === ERRORS.YOUNG_ACCOUNT_CLOSED) {
+        setError({
+          text: "Les comptes volontaires sont fermés.",
+          subText: "Depuis le 16 décembre 2026, il n'est plus possible de se connecter à son espace volontaire.",
+        });
       } else if (e.code === ERRORS.PASSWORD_RESET_REQUIRED) {
         setError({
           text: "Votre mot de passe doit être réinitialisé.",
-          subText: "Par mesure de sécurité, un e-mail contenant le lien de réinitialisation vient de vous être envoyé.",
+          subText:
+            "Par mesure de sécurité, un e-mail contenant le lien de réinitialisation vient de vous être envoyé. Utilisez le plus récent et choisissez un mot de passe différent de l'actuel.",
         });
       } else {
         setError({
@@ -93,6 +100,21 @@ const Signin: React.FC = () => {
         <RightArrow />
         <div className="text-[21px] font-bold text-[#161616]">Mon espace volontaire</div>
       </div>
+      <Alert
+        as="h2"
+        severity="info"
+        className="mb-4"
+        title="Fermeture définitive des comptes SNU"
+        description={
+          <p>
+            À compter du{" "}
+            <strong>
+              <time dateTime="2026-12-15">15 décembre 2026</time>
+            </strong>
+            , les volontaires ne pourront plus se connecter à leur compte.
+          </p>
+        }
+      />
       <form onSubmit={handleSubmit}>
         <Input
           label="E-mail"

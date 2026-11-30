@@ -36,6 +36,8 @@ import {
   ReferentStatus,
   isDecommissionedRole,
   ERRORS as SNU_ERRORS,
+  FeatureFlagName,
+  getUserRoles,
 } from "snu-lib";
 
 import { serializeYoung, serializeReferent } from "./utils/serializer";
@@ -44,12 +46,20 @@ import { validateFirstName } from "./utils/validator";
 import { getFilteredSessions } from "./utils/cohort";
 
 import { ClasseModel, EtablissementModel, CohortModel } from "./models";
-import { getFeatureFlagsAvailable } from "./featureFlag/featureFlagService";
+import { getFeatureFlagsAvailable, isFeatureAvailable } from "./featureFlag/featureFlagService";
 import { isReferentAccessAllowed } from "./featureFlag/adminAccessRestriction";
+import { isYoungAccessClosed } from "./young/youngAccessClosure";
 import { getAcl } from "./services/iam/Permission.service";
+
+// Rôles invités à contacter la personne référente après la fermeture de leurs comptes.
+const CLOSED_REFERENT_ROLES: string[] = [ROLES.REFERENT_REGION, ROLES.REFERENT_DEPARTMENT];
 
 // Délai minimal entre deux envois du lien de réinitialisation imposée à un même compte.
 const PASSWORD_RESET_RESEND_DELAY_MS = 5 * 60 * 1000;
+
+// En deçà de cette validité restante, le lien en cours n'est plus renvoyé : un nouveau jeton part.
+// Au-delà, renvoyer le même jeton garde valables les e-mails déjà reçus (voir sendPasswordResetLink).
+export const PASSWORD_RESET_TOKEN_MIN_REMAINING_MS = 60 * 60 * 1000;
 
 // Le trust token ("cet appareil a déjà passé le 2FA") est lié au compte qui l'a obtenu :
 // sans cette liaison, le nom du cookie (`trust_token-<_id>`) est la seule chose qui porte
@@ -101,6 +111,8 @@ class Auth {
 
   // Young signup (not refs)
   async signUp(req, res) {
+    // Comptes volontaires fermés : plus aucune création de compte non plus.
+    if (isYoungAccessClosed()) return res.status(403).send({ ok: false, code: SNU_ERRORS.YOUNG_ACCOUNT_CLOSED });
     const isCLE = req.body.source === YOUNG_SOURCE.CLE;
     if (isCLE) {
       await this.signupCLE(req, res);
@@ -475,7 +487,20 @@ class Auth {
       user.set({ loginAttempts: 0, nextLoginAttemptIn: null });
 
       if (user?.status === ReferentStatus.INACTIVE) {
+        // Fermeture des comptes de référents : un référent régional ou départemental reçoit un code
+        // dédié, que l'écran de connexion traduit en invitation à contacter la personne référente.
+        // Derrière un feature flag, pour ne l'afficher qu'à partir de la fermeture.
+        const isClosedReferent = isReferent(user) && getUserRoles(user).some((role) => CLOSED_REFERENT_ROLES.includes(role));
+        if (isClosedReferent && (await isFeatureAvailable(FeatureFlagName.REFERENT_CLOSURE_CONTACT_MESSAGE))) {
+          return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_ACCOUNT_CLOSED });
+        }
         return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_INACTIVE });
+      }
+
+      // Comptes volontaires fermés : refusé après le contrôle du mot de passe, comme un compte
+      // référent désactivé, pour ne rien révéler à qui ne connaît pas le mot de passe.
+      if (isYoung(user) && isYoungAccessClosed()) {
+        return res.status(401).send({ ok: false, code: SNU_ERRORS.YOUNG_ACCOUNT_CLOSED });
       }
 
       // Rôle décommissionné (GOO-56, P24) : plus aucune session, quel que soit le statut du compte.
@@ -582,6 +607,10 @@ class Auth {
 
       if (!user) return res.status(400).send({ ok: false, code: ERRORS.PASSWORD_TOKEN_EXPIRED_OR_INVALID });
       if (user.status === "DELETED" || (user as any).anonymized) return res.status(401).send({ ok: false, code: ERRORS.EMAIL_OR_PASSWORD_INVALID });
+      // Comptes volontaires fermés : le code 2FA a pu être émis avant la fermeture.
+      if (isYoung(user) && isYoungAccessClosed()) {
+        return res.status(401).send({ ok: false, code: SNU_ERRORS.YOUNG_ACCOUNT_CLOSED });
+      }
       // Rôle décommissionné (GOO-56, P24) : le code 2FA a pu être émis avant la décommission.
       if (isReferent(user) && isDecommissionedRole(user)) {
         return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_INACTIVE });
@@ -1034,6 +1063,8 @@ class Auth {
       // Rôle décommissionné (GOO-56, P24) : même réponse « neutre » que pour un compte désactivé,
       // pour ne pas transformer cette route en oracle sur le rôle du compte (M66).
       if (!user || user?.status === ReferentStatus.INACTIVE || (isReferent(user) && isDecommissionedRole(user))) return res.status(200).send({ ok: true });
+      // Comptes volontaires fermés : même réponse neutre, et aucun lien envoyé.
+      if (isYoung(user) && isYoungAccessClosed()) return res.status(200).send({ ok: true });
 
       await this.sendPasswordResetLink(user, cta);
 
@@ -1044,9 +1075,25 @@ class Auth {
     }
   }
 
+  /**
+   * Un jeton encore valable au moins PASSWORD_RESET_TOKEN_MIN_REMAINING_MS est renvoyé tel quel, avec
+   * son échéance d'origine. Sinon, chaque demande écrasait le jeton précédent : le volontaire en
+   * réinitialisation imposée reçoit un lien à la connexion, clique aussitôt sur « Mot de passe oublié »,
+   * puis ouvre le premier e-mail arrivé — mort. Logs de prod du 1er au 5/11/2026 : 29 % de premières
+   * tentatives refusées (400) après une connexion refusée, 0 % sans.
+   *
+   * Sécurité inchangée : le jeton part vers la même adresse, sa durée de vie n'est pas prolongée,
+   * les quotas d'envoi restent ceux de la route.
+   */
   async sendPasswordResetLink(user, cta: string) {
-    const token = await crypto.randomBytes(20).toString("hex");
-    user.set({ forgotPasswordResetToken: token, forgotPasswordResetExpires: Date.now() + COOKIE_SIGNIN_MAX_AGE_MS });
+    const expiresAt = user.forgotPasswordResetExpires ? new Date(user.forgotPasswordResetExpires).getTime() : 0;
+    let token = user.forgotPasswordResetToken;
+    if (!token || expiresAt - Date.now() < PASSWORD_RESET_TOKEN_MIN_REMAINING_MS) {
+      token = crypto.randomBytes(20).toString("hex");
+      user.set({ forgotPasswordResetToken: token, forgotPasswordResetExpires: Date.now() + COOKIE_SIGNIN_MAX_AGE_MS });
+    }
+    // Sauvegarde dans les deux cas : l'appelant de la réinitialisation imposée compte dessus, et le temps
+    // de réponse reste le même qu'un jeton soit créé ou renvoyé (PM5).
     await user.save();
 
     // PM5 (25/09/2026) : l'appel Brevo n'est plus attendu avant de répondre — sinon la présence ou
@@ -1101,7 +1148,11 @@ class Auth {
       user.forgotPasswordResetExpires = "";
       user.passwordResetRequired = false;
       user.passwordChangedAt = Date.now();
+      // Le verrou posé par les échecs tombe avec le mot de passe qu'il protégeait (SNU-157) : sinon
+      // le nouveau mot de passe, juste, est refusé comme faux (PM5) jusqu'à l'échéance du blocage.
+      // Le lien prouve la possession de la boîte mail ; le mot de passe posé n'est connu de personne d'autre.
       user.loginAttempts = 0;
+      user.nextLoginAttemptIn = null;
       await user.save();
       return res.status(200).send({ ok: true });
     } catch (error) {
