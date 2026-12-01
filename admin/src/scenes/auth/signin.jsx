@@ -27,6 +27,7 @@ export default function Signin() {
   const [userIsValid, setUserIsValid] = useState(true);
   const [isReferentInactive, setIsReferentInactive] = useState(false);
   const [isReferentAccountClosed, setIsReferentAccountClosed] = useState(false);
+  const [isStructureAccountClosed, setIsStructureAccountClosed] = useState(false);
   const [isAccessRestricted, setIsAccessRestricted] = useState(false);
   const [isPasswordResetRequired, setIsPasswordResetRequired] = useState(false);
 
@@ -86,6 +87,7 @@ export default function Signin() {
                   try {
                     setIsReferentInactive(false);
                     setIsReferentAccountClosed(false);
+                    setIsStructureAccountClosed(false);
                     setIsAccessRestricted(false);
                     setIsPasswordResetRequired(false);
                     const { user, code, redirect: signinRedirect } = await api.post(`/referent/signin`, { email, password });
@@ -109,6 +111,9 @@ export default function Signin() {
                     }
                     if (e.code === ERRORS.REFERENT_ACCOUNT_CLOSED) {
                       return setIsReferentAccountClosed(true);
+                    }
+                    if (e.code === ERRORS.STRUCTURE_ACCOUNT_CLOSED) {
+                      return setIsStructureAccountClosed(true);
                     }
                     if (e.code === ERRORS.ADMIN_ACCESS_RESTRICTED) {
                       setIsAccessRestricted(true);
@@ -138,6 +143,24 @@ export default function Signin() {
                       {isReferentAccountClosed && (
                         <div className="block w-full rounded border border-red-400 bg-red-50 py-2.5 px-4 text-sm text-red-500">
                           Les comptes des référents régionaux et départementaux sont fermés depuis le 16 décembre 2026. En cas de problème, contactez Farida Gillot.
+                        </div>
+                      )}
+                      {isStructureAccountClosed && (
+                        <div className="block w-full space-y-2 rounded border border-red-400 bg-red-50 py-2.5 px-4 text-sm text-red-500">
+                          <p className="font-bold">Votre compte SNU n’est plus accessible.</p>
+                          <p>Conformément aux communications qui vous ont été adressées, le dispositif SNU est éteint.</p>
+                          <p>
+                            Depuis le 30 novembre 2026, il n'est désormais plus possible de consulter ou de gérer les missions d'intérêt général, les dossiers des volontaires ou
+                            les documents sur la plateforme.
+                          </p>
+                          <p>Merci pour votre mobilisation et votre engagement auprès des jeunes volontaires.</p>
+                          <p>
+                            Pour découvrir d’autres modalités de recrutement de bénévoles, rendez-vous sur{" "}
+                            <a href="https://www.jeveuxaider.gouv.fr/" target="_blank" rel="noreferrer" className="underline">
+                              JeVeuxAider.gouv.fr
+                            </a>
+                            , le site public de la réserve civique.
+                          </p>
                         </div>
                       )}
                       {isAccessRestricted && (

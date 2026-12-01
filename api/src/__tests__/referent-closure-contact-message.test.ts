@@ -79,7 +79,7 @@ describe("message de contact à la fermeture des comptes de référents", () => 
     expect(res.body.code).toBe("REFERENT_INACTIVE");
   });
 
-  it.each([ROLES.RESPONSIBLE, ROLES.SUPERVISOR, ROLES.DSNJ, ROLES.ADMIN])("ne concerne pas un compte %s désactivé", async (role) => {
+  it.each([ROLES.DSNJ, ROLES.ADMIN])("ne concerne pas un compte %s désactivé", async (role) => {
     await setFlag({ enabled: true });
     const referent = await createReferent({ role, status: ReferentStatus.INACTIVE });
 

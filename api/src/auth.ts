@@ -53,6 +53,8 @@ import { getAcl } from "./services/iam/Permission.service";
 
 // Rôles invités à contacter la personne référente après la fermeture de leurs comptes.
 const CLOSED_REFERENT_ROLES: string[] = [ROLES.REFERENT_REGION, ROLES.REFERENT_DEPARTMENT];
+// Rôles de structure, dont les comptes sont fermés depuis le 30 novembre 2026 (fin du SNU).
+const CLOSED_STRUCTURE_ROLES: string[] = [ROLES.RESPONSIBLE, ROLES.SUPERVISOR];
 
 // Délai minimal entre deux envois du lien de réinitialisation imposée à un même compte.
 const PASSWORD_RESET_RESEND_DELAY_MS = 5 * 60 * 1000;
@@ -493,6 +495,12 @@ class Auth {
         const isClosedReferent = isReferent(user) && getUserRoles(user).some((role) => CLOSED_REFERENT_ROLES.includes(role));
         if (isClosedReferent && (await isFeatureAvailable(FeatureFlagName.REFERENT_CLOSURE_CONTACT_MESSAGE))) {
           return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_ACCOUNT_CLOSED });
+        }
+        // Fermeture des comptes de structure (SNU-169) : un responsable ou superviseur de structure
+        // désactivé reçoit un code dédié, que l'écran de connexion traduit en message de fin du SNU.
+        const isClosedStructure = isReferent(user) && getUserRoles(user).some((role) => CLOSED_STRUCTURE_ROLES.includes(role));
+        if (isClosedStructure) {
+          return res.status(401).send({ ok: false, code: SNU_ERRORS.STRUCTURE_ACCOUNT_CLOSED });
         }
         return res.status(401).send({ ok: false, code: SNU_ERRORS.REFERENT_INACTIVE });
       }
