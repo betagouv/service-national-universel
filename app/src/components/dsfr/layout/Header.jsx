@@ -6,7 +6,7 @@ import { Header as DSFRHeader } from "@codegouvfr/react-dsfr/Header";
 import { appURL, knowledgebaseURL } from "@/config";
 
 const Header = ({ title }) => {
-  const { isCLE, isLoggedIn, loginOrLogout } = useAuth();
+  const { isCLE, isLoggedIn, logout } = useAuth();
   const isInscription = location.pathname.includes("inscription");
 
   const quickAccessItems = [
@@ -18,14 +18,17 @@ const Header = ({ title }) => {
       iconId: fr.cx("fr-icon-question-line") || fr.cx("fr-icon-question-fill"),
       text: "Besoin d'aide",
     },
-    {
+  ];
+
+  if (isLoggedIn) {
+    quickAccessItems.push({
       buttonProps: {
-        onClick: () => loginOrLogout(),
+        onClick: () => logout(),
         className: "border border-gray-500  hover:bg-gray-100",
       },
-      text: isLoggedIn ? "Se déconnecter" : "Se connecter",
-    },
-  ];
+      text: "Se déconnecter",
+    });
+  }
 
   if (isInscription) {
     quickAccessItems.push({
