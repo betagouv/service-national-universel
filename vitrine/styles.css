@@ -243,3 +243,20 @@ img{max-width:100%;height:auto}
 @media (min-width:48em){.legal .contact-grid{grid-template-columns:1fr 1fr}}
 .legal .contact-card{border:1px solid var(--grey-border);padding:1.5rem;background:var(--grey-1000)}
 .legal .contact-card h2{margin-top:0}
+
+/* Page de confirmation (ex. /refus) : carte centrée sur fond gris */
+.confirmation{background:var(--grey-975);padding:4rem 0 6rem}
+.confirmation__card{
+  max-width:60rem;margin:0 auto;padding:4.5rem 3rem 5rem;
+  background:var(--grey-1000);
+  box-shadow:0 6px 18px 0 rgba(0,0,18,.08);
+  text-align:center;
+}
+.confirmation__card h1{font-size:3rem;line-height:3.5rem;font-weight:700;margin:0 0 2rem}
+.confirmation__card p{font-size:1.25rem;line-height:2.25rem;color:var(--grey-200);margin:0}
+@media (max-width:48em){
+  .confirmation{padding:2rem 0 3rem}
+  .confirmation__card{padding:2.5rem 1.5rem 3rem}
+  .confirmation__card h1{font-size:2rem;line-height:2.5rem;margin-bottom:1.25rem}
+  .confirmation__card p{font-size:1.125rem;line-height:1.875rem}
+}

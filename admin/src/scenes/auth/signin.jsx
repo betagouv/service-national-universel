@@ -52,18 +52,16 @@ export default function Signin() {
             <Alert
               severity="info"
               className="mb-6 text-brand-black"
-              title="Fermeture définitive des comptes SNU"
+              title="Le Service National Universel a pris fin. Votre compte est fermé."
               description={
                 <>
-                  <p>Les comptes seront fermés aux dates suivantes :</p>
-                  <ul className="mb-0">
-                    <li>
-                      <strong>Structures</strong> : <time dateTime="2026-11-30">30 novembre 2026</time>
-                    </li>
-                    <li>
-                      <strong>Référents</strong> : <time dateTime="2026-12-15">15 décembre 2026</time>
-                    </li>
-                  </ul>
+                  Pour toute question, contactez le SDJES de votre département.
+                  <br />
+                  <a href="https://lannuaire.service-public.gouv.fr/navigation/sdjes">Trouver les coordonnées de votre SDJES</a>
+                  <br />
+                  <a className="fr-btn fr-mt-2w" href="https://www.jeveuxaider.gouv.fr/inscription/responsable">
+                    Proposer une mission sur JeVeuxAider
+                  </a>
                 </>
               }
             />
