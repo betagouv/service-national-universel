@@ -223,11 +223,12 @@ describe("PM46/PM48 — identité de l'expéditeur d'un mail entrant jamais auth
     expect(newTicket.copyRecipient).toBeUndefined();
   });
 
-  it("ne recopie pas le texte du mail entrant dans l'accusé de réception (canal toujours non authentifié)", async () => {
+  it("crée un ticket sans envoyer d'accusé de réception pour un mail entrant", async () => {
     seedVictimTicket();
 
     await addMessage(attackerMail({ messageId: "<accuse@evil.tld>", subject: "Nouvelle demande sans rapport", references: [], text: "Contenu choisi par l'expéditeur" }));
 
-    expect(sendNotif.mock.calls.at(-1)[0].message).toBeUndefined();
+    expect(mockDb.tickets).toHaveLength(2);
+    expect(sendNotif).not.toHaveBeenCalled();
   });
 });
