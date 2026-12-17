@@ -13,7 +13,7 @@ const { uploadAttachment, weekday } = require("./utils");
 const { weekendRanges, isDateInRange } = require("./utils/email");
 const { sendTemplate } = require("./brevo");
 const { capture } = require("./sentry");
-const { sendNotif, SENDINBLUE_TEMPLATES } = require("./utils/");
+const { SENDINBLUE_TEMPLATES } = require("./utils/");
 const { encrypt } = require("./utils/crypto");
 const { getS3Path, getAttachmentFileName } = require("./utils/file");
 const { canSenderJoinTicket } = require("./utils/imapTicketMatching");
@@ -115,9 +115,6 @@ async function addMessage(mail) {
       // capables de recevoir toutes les réponses futures et leurs pièces jointes déchiffrées (PM48).
       ticket = await TicketModel.create(obj);
       ticket = await matchVentilationRule(ticket);
-      // Canal toujours non authentifié : l'accusé de réception officiel ne recopie plus le texte
-      // choisi par l'expéditeur (PM52).
-      await sendNotif({ ticket, templateId: SENDINBLUE_TEMPLATES.MESSAGE_RECEIVED, message: undefined, attachment: [] });
     }
 
     // create message
