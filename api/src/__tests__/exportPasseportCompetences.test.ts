@@ -3,7 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-import { avoidDelHyphenBug, toParisDay, toPassage, toXsdName, YoungForPasseport } from "../scripts/exportPasseportCompetences.helpers";
+import { avoidPortalAntivirus, toParisDay, toPassage, toXsdName, YoungForPasseport } from "../scripts/exportPasseportCompetences.helpers";
 import { buildQuery, exportPasseport, ExportConfig, readConfig, validateAgainstXsd } from "../scripts/exportPasseportCompetences";
 
 const young = (fields: Partial<YoungForPasseport> = {}): YoungForPasseport => ({
@@ -53,10 +53,22 @@ describe("toXsdName", () => {
   it.each(["", "   ", "-", "Martin2", "Martin (Dupont)", "李", "a".repeat(61), undefined, null])("refuse %s", (input) => expect(toXsdName(input)).toBeNull());
 });
 
-describe("avoidDelHyphenBug", () => {
-  it("ne retire le tiret que des noms en DEL", () => {
-    expect(avoidDelHyphenBug("DEL GUERI-MATTA")).toBe("DEL GUERI MATTA");
-    expect(avoidDelHyphenBug("DELMAS-ROUX")).toBe("DELMAS-ROUX");
+describe("avoidPortalAntivirus", () => {
+  it.each([
+    ["DEL GUERI-MATTA", "DEL GUERI MATTA"],
+    ["DELMAS-ROUX", "DELMAS-ROUX"],
+    ["MARTIN--DUPRE", "MARTIN-DUPRE"],
+    ["-MARTIN-", "MARTIN"],
+    ["ROUX-D'ARC", "ROUX D'ARC"],
+    ["Villeneuve-d'Ascq", "Villeneuve d'Ascq"],
+  ])("%s → %s", (input, expected) => expect(avoidPortalAntivirus(input)).toBe(expected));
+
+  it("s'applique aux noms, prénoms et communes", () => {
+    expect(passageOf({ lastName: "DEL GUERI-MATTA", firstName: "Anne--Lou-", birthCity: "Villeneuve-d’Ascq" })).toMatchObject({
+      nomNaissance: "DEL GUERI MATTA",
+      prenoms: ["Anne-Lou"],
+      libelleCommuneNaissance: "Villeneuve d'Ascq",
+    });
   });
 });
 

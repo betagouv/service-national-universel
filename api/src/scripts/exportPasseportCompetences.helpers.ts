@@ -69,15 +69,21 @@ export function toXsdName(value?: string | null): string | null {
     .replace(/[^\x00-\xFF]/g, (letter) => letter.normalize("NFD").replace(/\p{M}/gu, ""))
     .replace(/[.\s]+/g, " ")
     .trim();
-  return NAME_PATTERN.test(cleaned) && /\p{L}/u.test(cleaned) ? cleaned : null;
+  const safe = avoidPortalAntivirus(cleaned);
+  return NAME_PATTERN.test(safe) && /\p{L}/u.test(safe) ? safe : null;
 }
 
 /**
- * Le portail refusait tout le fichier (dépôts de février 2026) quand un nom commençait par « DEL »
- * suivi d'un nom composé à tiret (ex. fictif : DEL GUERI-MATTA). Sans le tiret, le dépôt passe.
+ * L'antivirus du portail rejette le fichier entier s'il y trouve « -- », « >- », « -< », « -D' » ou « DEL »
+ * (réponse de la Caisse des Dépôts du 02/03/2026). « >- » et « -< » viennent d'un champ qui commence ou finit
+ * par un tiret. Pour « DEL », retirer les tirets du nom a suffi en mars (ex. fictif : DEL GUERI-MATTA).
  */
-export function avoidDelHyphenBug(lastName: string): string {
-  return /^DEL\s/i.test(lastName) ? lastName.replace(/-/g, " ") : lastName;
+export function avoidPortalAntivirus(value: string): string {
+  const cleaned = value
+    .replace(/-{2,}/g, "-")
+    .replace(/-(?=D')/gi, " ")
+    .replace(/^[-\s]+|[-\s]+$/g, "");
+  return /\bDEL\b/i.test(cleaned) ? cleaned.replace(/-/g, " ") : cleaned;
 }
 
 const parisDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -91,11 +97,10 @@ export function toParisDay(date?: Date | null): string | null {
 function toLabel(value?: string | null): string | undefined {
   const label = (value ?? "")
     .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/[‘’ʼ`´]/g, "'")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, LABEL_MAX_LENGTH)
-    .trim();
-  return label || undefined;
+    .slice(0, LABEL_MAX_LENGTH);
+  return avoidPortalAntivirus(label) || undefined;
 }
 
 export function toPassage(young: YoungForPasseport, phase: Phase, validatedAt?: Date | null): PassageResult {
@@ -122,7 +127,7 @@ export function toPassage(young: YoungForPasseport, phase: Phase, validatedAt?: 
     passage: {
       idTechnique: `${young._id}-${BADGES[phase].suffix}`,
       dateDebutValidite,
-      nomNaissance: avoidDelHyphenBug(nomNaissance),
+      nomNaissance,
       prenoms: prenoms as string[],
       naissance: { annee, mois, jour },
       // Les codes INSEE (commune, pays) sont facultatifs et absents de la base : on ne les devine pas.
