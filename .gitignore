@@ -34,3 +34,7 @@ road-code-refund-*.csv
 CLAUDE.md
 
 vitrine/.htpasswd
+
+# Export Passeport de compétences (PII)
+passeport-phase*.xml
+passeport-phase*-rejets.csv
