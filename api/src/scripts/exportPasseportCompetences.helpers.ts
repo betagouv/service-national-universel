@@ -68,6 +68,8 @@ export function toXsdName(value?: string | null): string | null {
     .replace(/[œŒłŁđĐı]/g, (letter) => SPECIAL_LETTERS[letter])
     .replace(/[^\x00-\xFF]/g, (letter) => letter.normalize("NFD").replace(/\p{M}/gu, ""))
     .replace(/[.\s]+/g, " ")
+    // « A - B » : les 86 noms ou prénoms ainsi écrits ont tous été refusés au dépôt du 22/12/2026.
+    .replace(/ ?- ?/g, "-")
     .trim();
   const safe = avoidPortalAntivirus(cleaned);
   return NAME_PATTERN.test(safe) && /\p{L}/u.test(safe) ? safe : null;
@@ -103,11 +105,22 @@ function toLabel(value?: string | null): string | undefined {
   return avoidPortalAntivirus(label) || undefined;
 }
 
+/**
+ * Sépare les prénoms saisis dans un même champ, par virgule, point-virgule ou espace. Envoyés d'un bloc dans
+ * prenom1, « A B » a été refusé 76 fois sur 84 au dépôt du 22/12/2026 (titulaire non reconnu).
+ */
+export function splitFirstNames(value?: string | null): string[] {
+  return (value ?? "")
+    .replace(/\s*[-‐‑‒–—]\s*/g, "-")
+    .split(/[,;\s]+/)
+    .filter(Boolean);
+}
+
 export function toPassage(young: YoungForPasseport, phase: Phase, validatedAt?: Date | null): PassageResult {
   const nomNaissance = toXsdName(young.lastName);
   if (!nomNaissance) return { ok: false, reason: "NOM_INVALIDE" };
 
-  const rawFirstNames = (young.firstName ?? "").split(/[,;]/).filter((name) => name.trim());
+  const rawFirstNames = splitFirstNames(young.firstName);
   const prenoms = rawFirstNames.slice(0, 3).map(toXsdName);
   if (!prenoms.length || prenoms.some((prenom) => !prenom)) return { ok: false, reason: "PRENOM_INVALIDE" };
 

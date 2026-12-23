@@ -48,6 +48,8 @@ describe("toXsdName", () => {
     ["Šimić", "Simic"],
     ["St. Jean", "St Jean"],
     ["Le\u0301a", "Léa"],
+    ["Martin - Dupré", "Martin-Dupré"],
+    ["Martin -Dupré – Roux", "Martin-Dupré-Roux"],
   ])("normalise %s", (input, expected) => expect(toXsdName(input)).toBe(expected));
 
   it.each(["", "   ", "-", "Martin2", "Martin (Dupont)", "李", "a".repeat(61), undefined, null])("refuse %s", (input) => expect(toXsdName(input)).toBeNull());
@@ -88,6 +90,15 @@ describe("toPassage", () => {
 
   it("sépare les prénoms saisis avec une virgule", () => {
     expect(passageOf({ firstName: "Jean, Paul,Marie, Luc" }).prenoms).toEqual(["Jean", "Paul", "Marie"]);
+  });
+
+  it.each([
+    ["Idriss Kélian", ["Idriss", "Kélian"]],
+    ["  Jean  Paul Marie Luc ", ["Jean", "Paul", "Marie"]],
+    ["Anne - Lou", ["Anne-Lou"]],
+    ["Anne - Lou, Zoé", ["Anne-Lou", "Zoé"]],
+  ])("sépare les prénoms saisis dans le même champ : %s", (firstName, expected) => {
+    expect(passageOf({ firstName }).prenoms).toEqual(expected);
   });
 
   it("n'envoie le code postal que pour une naissance en France", () => {
