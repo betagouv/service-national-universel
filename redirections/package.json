@@ -1,0 +1,14 @@
+{
+  "name": "snu-redirections",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Redirige les domaines snu.gouv.fr après la fermeture du SNU (SNU-164)",
+  "license": "ISC",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
